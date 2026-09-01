@@ -1,4 +1,3 @@
-using ImGuiNET;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -20,15 +19,14 @@ namespace Schematica.GUI
         private void SetupDialog()
         {
             ElementBounds dialogBounds = ElementBounds
-                .Fixed(0, 0, 300, 200)
+                .Fixed(0, 0, 320, 190)
                 .WithAlignment(EnumDialogArea.CenterMiddle);
 
-            ElementBounds bgBounds = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding);
-            bgBounds.BothSizing = ElementSizing.FitToChildren;
+            ElementBounds bgBounds = ElementBounds.Fixed(0, 0, 320, 190);
 
-            // Dialog width is fixed to 300. With padding, x=40 centers 200-wide buttons.
-            ElementBounds saveButtonBounds = ElementBounds.Fixed(40, 30, 200, 40);
-            ElementBounds loadButtonBounds = ElementBounds.Fixed(40, 80, 200, 40);
+            ElementBounds saveButtonBounds = ElementBounds.Fixed(60, 30, 200, 40);
+            ElementBounds loadButtonBounds = ElementBounds.Fixed(60, 80, 200, 40);
+            ElementBounds blockCounterButtonBounds = ElementBounds.Fixed(60, 130, 200, 40);
 
             SingleComposer = capi.Gui
                 .CreateCompo("schematicaplus_main_dialog", dialogBounds)
@@ -37,6 +35,7 @@ namespace Schematica.GUI
                 .BeginChildElements(bgBounds)
                     .AddButton(Lang.Get("schematicaplus:gui-save-menu"), OnSaveMenuClick, saveButtonBounds, EnumButtonStyle.Normal)
                     .AddButton(Lang.Get("schematicaplus:gui-load-menu"), OnLoadMenuClick, loadButtonBounds, EnumButtonStyle.Normal)
+                    .AddButton(Lang.Get("schematicaplus:gui-block-counter-title"), OnBlockCounterClick, blockCounterButtonBounds, EnumButtonStyle.Normal)
                 .EndChildElements()
                 .Compose();
         }
@@ -55,12 +54,14 @@ namespace Schematica.GUI
             return true;
         }
 
+        private bool OnBlockCounterClick()
+        {
+            return modSystem.ShowBlockCounterDialog();
+        }
+
         private void OnTitleBarClose()
         {
             TryClose();
         }
     }
 }
-
-
-

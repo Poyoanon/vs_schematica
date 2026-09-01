@@ -73,7 +73,6 @@
 
   <!-- References to libraries that are being used in project -->
   <ItemGroup>
-    <PackageReference Include="VSImGui" Version="0.0.6" />
     <Reference Include="Vintagestory" Condition="Exists('$(GameDirectory)\Vintagestory.dll')">
       <HintPath>$(GameDirectory)\Vintagestory.dll</HintPath>
       <Private>false</Private>

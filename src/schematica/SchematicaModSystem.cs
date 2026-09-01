@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Schematica.Api;
 using Schematica.Commands;
 using Schematica.Core;
@@ -9,6 +8,7 @@ using Schematica.Rendering;
 using Schematica.Utils;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 
 namespace Schematica
@@ -21,7 +21,6 @@ namespace Schematica
         private ICoreClientAPI? capi;
         private SchematicCommands? commands;
         private GuiDialog? currentDialog;
-        private SchematicaImGuiWindow? imGuiWindow;
         private int updateCounter;
         private bool disposed;
         private long updateTickListenerId = -1;
@@ -58,7 +57,6 @@ namespace Schematica
             {
                 Renderer.ClearRuntimeCaches();
                 Renderer.ReloadRuntimeConfig();
-                imGuiWindow?.InvalidateCounter();
             };
             api.Event.ReloadTextures += reloadTexturesHandler;
 
@@ -112,30 +110,14 @@ namespace Schematica
                 return false;
             }
 
+            if (!HasOpenDialog)
+            {
+                return ShowDialog(new SchematicaMainDialog(capi, this));
+            }
+
             currentDialog?.TryClose();
             currentDialog = null;
-            return ToggleMainDialog();
-        }
-
-        public bool ToggleMainDialog()
-        {
-            if (capi == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                imGuiWindow ??= new SchematicaImGuiWindow(capi, this);
-                imGuiWindow.Toggle();
-                return true;
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or TypeLoadException or FileNotFoundException or MissingMethodException)
-            {
-                capi.Logger.Error($"[Schematica Plus] Failed to open ImGui window: {ex}");
-                capi.ShowChatMessage("Failed to open Schematica Plus ImGui window. Ensure the VSImGui mod is installed and enabled.");
-                return false;
-            }
+            return true;
         }
 
         public void LoadSchematic(BlockSchematicStructure schematic)
@@ -144,14 +126,12 @@ namespace Schematica
 
             CurrentSchematic = schematic;
             Renderer.SetSchematic(schematic);
-            imGuiWindow?.InvalidateCounter();
         }
 
         public void ClearSchematic()
         {
             CurrentSchematic = null;
             Renderer.Clear();
-            imGuiWindow?.InvalidateCounter();
         }
 
         public void ShowSaveDialog()
@@ -169,7 +149,22 @@ namespace Schematica
         public bool ShowMainDialog()
         {
             if (capi == null) throw new InvalidOperationException("Client API is not initialized");
-            return ToggleMainDialog();
+            return ShowDialog(new SchematicaMainDialog(capi, this));
+        }
+
+        public bool ShowBlockCounterDialog()
+        {
+            if (capi == null) throw new InvalidOperationException("Client API is not initialized");
+
+            if (CurrentSchematic == null)
+            {
+                capi.ShowChatMessage(Lang.Get("schematicaplus:gui-no-schematic-data"));
+                return false;
+            }
+
+            var dialog = new SchematicaInfoDialog(capi);
+            dialog.SetSchematic(CurrentSchematic);
+            return ShowDialog(dialog);
         }
 
         public override void Dispose()
@@ -204,8 +199,6 @@ namespace Schematica
             Renderer.ProfilingSink = null;
             Renderer?.ClearAllProjections();
             Renderer?.Dispose();
-            imGuiWindow?.Dispose();
-            imGuiWindow = null;
             currentDialog?.Dispose();
             currentDialog = null;
             disposed = true;

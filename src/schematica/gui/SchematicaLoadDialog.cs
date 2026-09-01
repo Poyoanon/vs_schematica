@@ -16,7 +16,6 @@ namespace Schematica.GUI
     public class SchematicaLoadDialog : GuiDialog
     {
         private readonly SchematicaModSystem modSystem;
-        private SchematicaInfoDialog? infoDialog;
         private string selectedSchematic = string.Empty;
         private BlockPos renderPos;
         private bool showAllLayers;
@@ -59,7 +58,8 @@ namespace Schematica.GUI
             // Schematic selection
             composer.AddStaticText(Lang.Get("schematicaplus:gui-select-schematic"), CairoFont.WhiteDetailText(),
                 ElementBounds.Fixed(0, 5 + topOffset, 460, 20));
-            composer.AddDropDown(GetSchematicsList(), GetSchematicsList(), 0, OnSchematicSelected,
+            string[] schematicCodes = GetSchematicCodes();
+            composer.AddDropDown(GetSchematicNames(schematicCodes), schematicCodes, GetSelectedSchematicIndex(schematicCodes), OnSchematicSelected,
                 ElementBounds.Fixed(0, 30 + topOffset, 460, 30), "schematicsList");
             composer.AddRichtext("", CairoFont.WhiteDetailText(),
                 ElementBounds.Fixed(0, 70 + topOffset, 460, 80), "infoText");
@@ -119,7 +119,7 @@ namespace Schematica.GUI
             if (!string.IsNullOrEmpty(selectedSchematic))
             {
                 var dropdown = SingleComposer.GetDropDown("schematicsList");
-                var schematics = GetSchematicsList();
+                var schematics = GetSchematicCodes();
                 var index = Array.IndexOf(schematics, selectedSchematic);
                 if (index >= 0)
                 {
@@ -132,11 +132,13 @@ namespace Schematica.GUI
             UpdatePositionInputs();
         }
 
-        private string[] GetSchematicsList()
+        private string[] GetSchematicCodes()
         {
             try
             {
-                return BlockSchematicStructure.GetAvailableSchematics(capi).OrderBy(x => x).ToArray();
+                return new[] { string.Empty }
+                    .Concat(BlockSchematicStructure.GetAvailableSchematics(capi).OrderBy(name => name))
+                    .ToArray();
             }
             catch (IOException ex)
             {
@@ -153,6 +155,19 @@ namespace Schematica.GUI
                 capi.Logger.Warning($"[Schematica Plus] Failed to list schematics: {ex.Message}");
                 return Array.Empty<string>();
             }
+        }
+
+        private static string[] GetSchematicNames(string[] schematicCodes)
+        {
+            return schematicCodes
+                .Select(code => string.IsNullOrEmpty(code) ? Lang.Get("schematicaplus:gui-select-none") : code)
+                .ToArray();
+        }
+
+        private int GetSelectedSchematicIndex(string[] schematicCodes)
+        {
+            int selectedIndex = Array.IndexOf(schematicCodes, selectedSchematic);
+            return selectedIndex >= 0 ? selectedIndex : 0;
         }
 
         private void OnSchematicSelected(string code, bool selected)
@@ -220,11 +235,7 @@ namespace Schematica.GUI
                 return true;
             }
 
-            infoDialog?.Dispose();
-            infoDialog = new SchematicaInfoDialog(capi);
-            infoDialog.SetSchematic(modSystem.CurrentSchematic);
-            infoDialog.TryOpen();
-            return true;
+            return modSystem.ShowBlockCounterDialog();
         }
 
         private void OnPosXChanged(string value)
@@ -476,10 +487,12 @@ namespace Schematica.GUI
 
         private void RefreshSchematicsList()
         {
-            var newList = GetSchematicsList();
+            var newList = GetSchematicCodes();
             var dropdown = SingleComposer.GetDropDown("schematicsList");
-            dropdown.SetList(newList, newList);
+            dropdown.SetList(GetSchematicNames(newList), newList);
             selectedSchematic = string.Empty;
+            modSystem.GuiState.SelectedSchematic = selectedSchematic;
+            dropdown.SetSelectedIndex(0);
             UpdateInfo(selectedSchematic);
         }
 
@@ -489,9 +502,6 @@ namespace Schematica.GUI
             modSystem.GuiState.RenderPos = renderPos.Copy();
             modSystem.GuiState.SelectedSchematic = selectedSchematic;
             modSystem.GuiState.ShowAllLayers = showAllLayers;
-            infoDialog?.Dispose();
-            infoDialog = null;
-
             TryClose();
         }
 
@@ -504,12 +514,8 @@ namespace Schematica.GUI
 
         public override void Dispose()
         {
-            infoDialog?.Dispose();
-            infoDialog = null;
             GC.SuppressFinalize(this);
             base.Dispose();
         }
     }
 }
-
-
